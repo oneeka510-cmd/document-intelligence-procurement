@@ -3,6 +3,13 @@
 ## Evidence-Driven Procurement Evaluation
 
 An AI-powered platform that converts technical specifications, BOQs, vendor quotations, purchase orders, and invoices into structured, review-ready procurement evidence.
+## Project demo
+
+▶ **[Watch the complete 49-second project demonstration](./Document_Intelligence_Project_Demo.mp4)**
+
+The video presents the website, runs both analysis workflows, reviews the structured web results, and shows the downloaded one-page reports.
+
+[Download the MP4 directly](https://raw.githubusercontent.com/oneeka510-cmd/document-intelligence-procurement/main/Document_Intelligence_Project_Demo.mp4)
 
 ![One-page techno-commercial evaluation](frontend/sample-report-preview.png)
 
