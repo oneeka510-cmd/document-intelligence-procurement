@@ -17,6 +17,13 @@ The video presents the website, runs both analysis workflows, reviews the struct
 This project is presented as a controlled evaluation prototype. The public hosted version is limited to the bundled fictional sample documents. Arbitrary document uploads are intentionally not enabled in the hosted environment because each analysis uses third-party AI inference quota and because unreviewed business documents should not be transmitted through a public demonstration service.
 
 The source code includes the complete document-upload workflow. Custom uploads are disabled only in the public demo and can be enabled in a controlled private deployment. This keeps the public demonstration reproducible, protects API usage, and avoids collecting external documents.
+## Deploy the protected prototype
+
+The included Render blueprint deploys the application in controlled public-demo mode. Only the bundled fictional samples are accepted, while custom uploads are blocked in both the interface and API.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/oneeka510-cmd/document-intelligence-procurement)
+
+Render will request `GROQ_API_KEY` as a private environment secret during setup. Deployment details are available in the [deployment guide](docs/DEPLOYMENT.md).
 ## Submission package
 
 The repository contains a complete, working assignment submission.
