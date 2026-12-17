@@ -72,40 +72,6 @@ PDF / XLSX / CSV documents
 
 The bundled fictional scenario detects missing filtration specifications, a conveyor quantity deviation, an omitted filtration package, commercial-scope differences, and PO and invoice mismatches. It explains which offer is more complete, highlights the cost tradeoff, and prepares follow-up questions for each vendor.
 
-## Technology
-
-FastAPI, LangChain, Groq, Pydantic, PyMuPDF, pandas, openpyxl, ReportLab, HTML, CSS, JavaScript, and pytest.
-
-## Run locally
-
-Python 3.11 to 3.13 is recommended.
-
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-Create `.env` from `.env.example`:
-
-```dotenv
-GROQ_API_KEY=gsk_your_key
-GROQ_MODEL_ID=openai/gpt-oss-20b
-GROQ_NARRATIVE_MODEL_ID=qwen/qwen3.8-27b
-ALLOW_DETERMINISTIC_FALLBACK=true
-```
-
-Start the application:
-
-```powershell
-.\.venv\Scripts\uvicorn.exe main:app --reload
-```
-
-- Application: `http://127.0.0.1:8000`
-- API documentation: `http://127.0.0.1:8000/docs`
-
-Select **Load fictional samples** to run both workflows immediately.
-
 ## Verification
 
 ```powershell
