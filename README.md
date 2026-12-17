@@ -59,7 +59,7 @@ PDF / XLSX / CSV documents
         +--> Pydantic validation and normalisation
         +--> Deterministic comparison and Decimal arithmetic
         +--> Grounded AI management narrative
-        +--> Web results + one-page ReportLab PDF
+        +--> Web results + one-page PDF report
 ```
 
 - GPT-OSS extracts document meaning into validated structures.
