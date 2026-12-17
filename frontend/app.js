@@ -3,6 +3,7 @@ const state = {
   report: "",
   reportPdf: "",
   reportName: "Project_Intelligence_Report.pdf",
+  publicDemoMode: false,
 };
 
 const sampleFiles = {
@@ -58,6 +59,10 @@ document.querySelectorAll(".upload-card").forEach((card) => {
     });
   });
   card.addEventListener("drop", (event) => {
+    if (state.publicDemoMode) {
+      showToast("Custom uploads are disabled in the public prototype.", true);
+      return;
+    }
     const file = event.dataTransfer.files[0];
     if (file) setFile(card.dataset.key, file);
   });
@@ -345,6 +350,17 @@ async function checkHealth() {
     const response = await fetch("/health");
     if (!response.ok) throw new Error("Service unavailable");
     const health = await response.json();
+    state.publicDemoMode = Boolean(health.public_demo_mode);
+    if (state.publicDemoMode) {
+      document.getElementById("public-demo-notice").hidden = false;
+      document.querySelectorAll("[data-file-key]").forEach((input) => {
+        input.disabled = true;
+      });
+      document.querySelectorAll(".upload-card").forEach((card) => {
+        card.classList.add("demo-locked");
+        card.title = "Use Load fictional samples in this public prototype";
+      });
+    }
     pill.classList.add("online");
     label.textContent = health.ai_provider ? `Service ready / ${health.ai_provider}` : "Service ready / fallback";
   } catch {
