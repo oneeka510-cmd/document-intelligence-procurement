@@ -727,11 +727,13 @@ def build_project_pdf(
     if not questions:
         _project_text(c, "No clarification questions were generated.", left, question_y, 6.5, PROJECT_GREY)
 
-    _project_box(c, left, 58, content_width, 46, PROJECT_PALE)
-    _project_box(c, left, 58, 4, 46, PROJECT_NAVY)
-    _project_text(c, "DECISION CONDITION", left + 13, 86, 7.1, PROJECT_NAVY, True)
+    decision_shift = section_shift / 2
+    decision_y = 58 + decision_shift
+    _project_box(c, left, decision_y, content_width, 46, PROJECT_PALE)
+    _project_box(c, left, decision_y, 4, 46, PROJECT_NAVY)
+    _project_text(c, "DECISION CONDITION", left + 13, 86 + decision_shift, 7.1, PROJECT_NAVY, True)
     condition = narrative.decision_conditions[0] if narrative.decision_conditions else narrative.evaluation_conclusion
-    _project_fit_wrapped(c, condition, left + 118, 86, content_width - 131, 3, 6.7, 4.8, 1.2, PROJECT_TEXT, True)
+    _project_fit_wrapped(c, condition, left + 118, 86 + decision_shift, content_width - 131, 3, 6.7, 4.8, 1.2, PROJECT_TEXT, True)
 
     _project_rule(c, left, 34, right, colors.HexColor("#56636B"), 0.8)
     _project_text(c, f"Generated {date.today().strftime('%d %b %Y')} | AI-assisted, human review required", left, 20, 6.5, colors.HexColor("#3F4A50"))
