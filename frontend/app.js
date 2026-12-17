@@ -281,11 +281,17 @@ function resultTable(title, subtitle, rows, columns) {
   const table = document.createElement("table");
   const thead = document.createElement("thead");
   const headerRow = document.createElement("tr");
+  const hasEvidence = rows.some((row) => Array.isArray(row.evidence) && row.evidence.length);
   columns.forEach(([label]) => {
     const th = document.createElement("th");
     th.textContent = label;
     headerRow.appendChild(th);
   });
+  if (hasEvidence) {
+    const th = document.createElement("th");
+    th.textContent = "Evidence";
+    headerRow.appendChild(th);
+  }
   thead.appendChild(headerRow);
   const tbody = document.createElement("tbody");
   rows.forEach((row) => {
@@ -303,6 +309,20 @@ function resultTable(title, subtitle, rows, columns) {
       }
       tr.appendChild(td);
     });
+    if (hasEvidence) {
+      const td = document.createElement("td");
+      td.className = "evidence-cell";
+      const evidence = Array.isArray(row.evidence) ? row.evidence : [];
+      const button = document.createElement("button");
+      button.className = "evidence-button";
+      button.type = "button";
+      button.disabled = evidence.length === 0;
+      const label = evidence.length === 1 ? "1 source" : `${evidence.length} sources`;
+      button.innerHTML = `<span>View evidence</span><small>${label}</small>`;
+      button.addEventListener("click", () => openEvidence(row, button));
+      td.appendChild(button);
+      tr.appendChild(td);
+    }
     tbody.appendChild(tr);
   });
   table.append(thead, tbody);
@@ -310,6 +330,84 @@ function resultTable(title, subtitle, rows, columns) {
   card.append(heading, scroll);
   return card;
 }
+
+let lastEvidenceTrigger = null;
+
+function openEvidence(row, trigger) {
+  const overlay = document.getElementById("evidence-overlay");
+  const list = document.getElementById("evidence-list");
+  const context = document.getElementById("evidence-context");
+  const evidence = Array.isArray(row.evidence) ? row.evidence : [];
+  lastEvidenceTrigger = trigger;
+
+  document.getElementById("evidence-title").textContent = row.field_or_item || "Finding evidence";
+  document.getElementById("evidence-rationale").textContent = row.explanation || "Supporting document references for this finding.";
+  document.getElementById("evidence-source-count").textContent = evidence.length === 1 ? "1 source" : `${evidence.length} sources`;
+
+  context.replaceChildren();
+  [
+    ["Required", row.expected_value],
+    ["Vendor 1", row.vendor_1_value],
+    ["Vendor 2", row.vendor_2_value],
+    ["PO value", row.po_value],
+    ["Invoice value", row.invoice_value],
+    ["Status", row.status],
+  ].filter(([, value]) => value !== undefined).forEach(([label, value]) => {
+    const item = document.createElement("div");
+    const caption = document.createElement("span");
+    const content = document.createElement("strong");
+    caption.textContent = label;
+    content.textContent = displayValue(value);
+    item.append(caption, content);
+    context.appendChild(item);
+  });
+
+  list.replaceChildren();
+  evidence.forEach((source, index) => {
+    const card = document.createElement("article");
+    card.className = "evidence-source";
+    const heading = document.createElement("div");
+    heading.className = "evidence-source-heading";
+    const number = document.createElement("span");
+    number.className = "evidence-source-number";
+    number.textContent = String(index + 1).padStart(2, "0");
+    const identity = document.createElement("div");
+    const filename = document.createElement("strong");
+    const location = document.createElement("small");
+    filename.textContent = source.source_filename || "Source document";
+    location.textContent = evidenceLocation(source);
+    identity.append(filename, location);
+    heading.append(number, identity);
+    const excerpt = document.createElement("blockquote");
+    excerpt.textContent = source.excerpt || "A document-level source reference was captured without a separate excerpt.";
+    card.append(heading, excerpt);
+    list.appendChild(card);
+  });
+
+  overlay.hidden = false;
+  document.body.classList.add("evidence-open");
+  document.getElementById("evidence-close").focus();
+}
+
+function evidenceLocation(source) {
+  if (source.page) return `PDF page ${source.page}`;
+  if (source.sheet) return `Spreadsheet sheet: ${source.sheet}`;
+  return "Document-level reference";
+}
+
+function closeEvidence() {
+  document.getElementById("evidence-overlay").hidden = true;
+  document.body.classList.remove("evidence-open");
+  if (lastEvidenceTrigger) lastEvidenceTrigger.focus();
+}
+
+document.getElementById("evidence-close").addEventListener("click", closeEvidence);
+document.getElementById("evidence-overlay").addEventListener("click", (event) => {
+  if (event.target.id === "evidence-overlay") closeEvidence();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !document.getElementById("evidence-overlay").hidden) closeEvidence();
+});
 
 function displayValue(value) {
   if (value === null || value === undefined || value === "") return "Not specified";
