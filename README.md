@@ -6,7 +6,7 @@ An AI-powered platform that converts technical specifications, BOQs, vendor quot
 
 ## Project demo
 
-▶ **[Watch the complete 49-second project demonstration](./Document_Intelligence_Project_Demo.mp4)**
+**[Watch the complete 51-second project demonstration](./Document_Intelligence_Project_Demo.mp4)**
 
 The video presents the website, runs both analysis workflows, reviews the structured web results, and shows the downloaded one-page reports.
 
@@ -31,7 +31,7 @@ The repository contains a complete, working assignment submission.
 | Deployment instructions | [Read the deployment guide](docs/DEPLOYMENT.md) |
 | Sample outputs | [Review the sample inputs and outputs](docs/SAMPLE_OUTPUTS.md) |
 | Supporting documentation | [Open the consolidated submission package](docs/SUBMISSION_PACKAGE.md) |
-![One-page techno-commercial evaluation](frontend/sample-report-preview.png)
+![Updated one-page techno-commercial evaluation](frontend/management-report-preview.png)
 
 ## Business value
 
