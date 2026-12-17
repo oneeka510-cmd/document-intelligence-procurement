@@ -33,6 +33,9 @@ def test_frontend_and_static_assets_are_served():
     assert "github.com/oneeka510-cmd/document-intelligence-procurement" in page.text
     assert 'id="evidence-dialog"' in page.text
     assert "openEvidence" in script.text
+    assert "Documents available in this prototype" in page.text
+    assert "/samples/Asterion_Purchase_Order.pdf" in page.text
+    assert "/samples/NovaProcess_Quotation.pdf" in page.text
     assert ">UG<" not in page.text
     assert sample.status_code == 200
 
