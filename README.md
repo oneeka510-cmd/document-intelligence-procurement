@@ -16,7 +16,7 @@ The video presents the website, runs both analysis workflows, reviews the struct
 
 This project is presented as a controlled evaluation prototype. The public hosted version is limited to the bundled fictional sample documents. Arbitrary document uploads are intentionally not enabled in the hosted environment because each analysis uses third-party AI inference quota and because unreviewed business documents should not be transmitted through a public demonstration service.
 
-The complete upload workflow remains available in the source code and can be run in a private environment with the reviewer’s own provider credentials. This keeps the public demonstration reproducible, protects API usage, and avoids collecting external documents.
+The source code includes the complete document-upload workflow. Custom uploads are disabled only in the public demo and can be enabled in a controlled private deployment. This keeps the public demonstration reproducible, protects API usage, and avoids collecting external documents.
 ## Submission package
 
 The repository contains a complete, working assignment submission.
