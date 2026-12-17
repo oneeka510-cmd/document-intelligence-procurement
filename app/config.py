@@ -58,6 +58,13 @@ def deterministic_fallback_enabled() -> bool:
     }
 
 
+def public_demo_mode() -> bool:
+    """Restrict public deployments to the bundled fictional documents."""
+    return os.getenv("PUBLIC_DEMO_MODE", "false").casefold() in {
+        "1", "true", "yes", "on"
+    }
+
+
 DEMO_NOTICE = (
     "Demonstration only. All organisations, vendors, documents, specifications, "
     "and financial values are fictional and created for prototype evaluation."
