@@ -6,12 +6,53 @@ import re
 
 from app.models import (
     ComparisonFinding,
+    CostOpportunityNarrative,
+    CriticalFindingNarrative,
     POInvoiceFinding,
     ProjectReportNarrative,
     PurchaseDocument,
     Quotation,
     ReportInsight,
 )
+
+
+def _critical_impact(finding: ComparisonFinding) -> str:
+    if finding.category == "BOQ":
+        return "The quoted scope differs from the required quantity or package and may affect capacity or evaluated cost."
+    if finding.status == "Not specified":
+        return "Compliance and commercial completeness cannot be confirmed from the submitted quotation."
+    if finding.category == "Commercial":
+        return "The offers are not yet comparable on a common commercial basis."
+    return "The offered value requires technical confirmation before the quotation can be treated as compliant."
+
+
+def _critical_action(finding: ComparisonFinding) -> str:
+    if finding.category == "BOQ":
+        return "Request a revised quotation matching the BOQ quantity, unit and complete package scope."
+    if finding.status == "Not specified":
+        return "Obtain a signed technical confirmation and supporting vendor datasheet."
+    return "Obtain written clarification and reflect the confirmed position in the revised offer."
+
+
+def _critical_from_findings(findings: list[ComparisonFinding]) -> list[CriticalFindingNarrative]:
+    selected = [
+        item for item in findings
+        if item.status in {"Deviation", "Not specified"}
+    ][:4]
+    output: list[CriticalFindingNarrative] = []
+    for item in selected:
+        scope = _question_scope(item)
+        output.append(
+            CriticalFindingNarrative(
+                severity="High" if item.status == "Deviation" else "Medium",
+                vendor={"vendor_1": "Vendor 1", "vendor_2": "Vendor 2", "both": "Both vendors"}[scope],
+                finding=f"{item.field_or_item}: {item.explanation}",
+                business_impact=_critical_impact(item),
+                required_action=_critical_action(item),
+                related_finding=item.field_or_item,
+            )
+        )
+    return output
 
 
 def _cell(value: object | None) -> str:
@@ -197,15 +238,83 @@ def finalise_project_narrative(
             "both": "Both vendors",
         }[scope]
         questions.append(f"{label}: {clean}")
+    if (
+        vendor_1.grand_total is not None
+        and vendor_2.grand_total is not None
+        and vendor_1.grand_total != vendor_2.grand_total
+    ):
+        higher = vendor_1_name if vendor_1.grand_total > vendor_2.grand_total else vendor_2_name
+        if not any(question.casefold().startswith(higher.casefold() + ":") for question in questions):
+            questions.append(
+                f"{higher}: Explain the quoted price premium and provide a scope and exclusion breakdown."
+            )
+    if not any(question.casefold().startswith("both vendors:") for question in questions):
+        questions.append(
+            "Both vendors: Confirm final scope, exclusions, warranty, delivery and fixed-price validity."
+        )
+    balanced_questions: list[str] = []
+    seen_scopes: set[str] = set()
+    for question in questions:
+        scope = question.split(":", 1)[0].strip().casefold()
+        if scope not in seen_scopes:
+            balanced_questions.append(question)
+            seen_scopes.add(scope)
+    for question in questions:
+        if question not in balanced_questions:
+            balanced_questions.append(question)
+    critical_findings = narrative.critical_findings or _critical_from_findings(findings)
+    scoped_critical: list[CriticalFindingNarrative] = []
+    for item in critical_findings[:4]:
+        vendor = {
+            "Vendor 1": vendor_1_name,
+            "Vendor 2": vendor_2_name,
+            "Both vendors": "Both vendors",
+        }.get(item.vendor, item.vendor)
+        scoped_critical.append(item.model_copy(update={"vendor": vendor}))
+    structured_cost = narrative.structured_cost_opportunities
+    if not structured_cost:
+        structured_cost = [
+            CostOpportunityNarrative(
+                vendor="Both vendors",
+                title=item.title,
+                rationale=item.detail,
+                recommended_action="Validate the opportunity through revised, like-for-like commercial offers.",
+                estimated_impact="Impact not yet quantifiable",
+                related_finding=item.related_finding,
+            )
+            for item in narrative.cost_optimisation_opportunities[:2]
+        ]
+    if not structured_cost:
+        structured_cost = [
+            CostOpportunityNarrative(
+                vendor="Both vendors",
+                title="Normalise commercial scope",
+                rationale=(
+                    "The submitted offers should be compared on the same equipment, services, "
+                    "delivery, warranty and exclusion basis."
+                ),
+                recommended_action=(
+                    "Request revised like-for-like offers before comparing evaluated cost."
+                ),
+                estimated_impact="Impact not yet quantifiable",
+                related_finding="Commercial comparison",
+            )
+        ]
+    decision_conditions = narrative.decision_conditions or [
+        _first_complete_sentence(narrative.evaluation_conclusion)
+    ]
     return narrative.model_copy(
         update={
             "executive_summary": _evidence_recommendation(
                 findings, vendor_1, vendor_2
             ),
-            "vendor_clarification_questions": questions,
+            "vendor_clarification_questions": balanced_questions[:4],
             "evaluation_conclusion": _first_complete_sentence(
                 narrative.evaluation_conclusion
             ),
+            "critical_findings": scoped_critical,
+            "structured_cost_opportunities": structured_cost[:2],
+            "decision_conditions": decision_conditions[:2],
         }
     )
 
@@ -318,6 +427,25 @@ def fallback_project_narrative(
             "The comparison provides a review basis, but open technical and commercial items "
             "should be resolved before award."
         ),
+        critical_findings=_critical_from_findings([*technical, *commercial, *boq]),
+        structured_cost_opportunities=[
+            CostOpportunityNarrative(
+                vendor="Both vendors",
+                title="Normalise commercial scope",
+                rationale=(
+                    "Quoted totals may include different equipment, installation, delivery, "
+                    "warranty and exclusion boundaries."
+                ),
+                recommended_action=(
+                    "Obtain revised offers on one scope basis before comparing evaluated cost."
+                ),
+                estimated_impact="Impact not yet quantifiable",
+                related_finding="Commercial comparison",
+            )
+        ],
+        decision_conditions=[
+            "Resolve all technical omissions and normalise commercial scope before award."
+        ],
     )
 
 

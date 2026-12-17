@@ -371,7 +371,7 @@ def generate_project_narrative(
     provider_name = "AI provider"
     try:
         chat, provider_name = _chat_model(
-            max_tokens=700, groq_model_id=groq_narrative_model()
+            max_tokens=1200, groq_model_id=groq_narrative_model()
         )
         schema = json.dumps(ProjectReportNarrative.model_json_schema())
         result = _json_result_with_rate_retry(
@@ -384,7 +384,8 @@ def generate_project_narrative(
                         "findings. Never invent prices, savings, specifications, compliance, "
                         "or evidence. Cost opportunities must be framed as actions to verify, "
                         "not guaranteed savings. Do not select a winning vendor. Use plain "
-                        "professional English and short sentences."
+                        "professional English and short sentences. Business impacts and actions "
+                        "must remain grounded in the supplied finding."
                     )
                 ),
                 HumanMessage(
@@ -396,7 +397,12 @@ def generate_project_narrative(
                         "based on current evidence, or state that both are insufficient. "
                         "Start each question with Vendor 1, Vendor 2, or Both vendors. Keep the "
                         "evaluation conclusion to one complete sentence of no more than 30 words. "
-                        "Return at most 2 key risks, 2 cost opportunities, and 5 questions. "
+                        "Return at most 2 key risks, 2 cost opportunities, 4 critical findings, "
+                        "4 questions, and 2 decision conditions. For every critical finding, copy "
+                        "related_finding exactly from a supplied field_or_item and provide a short "
+                        "business impact and required action. For structured cost opportunities, "
+                        "use 'Impact not yet quantifiable' unless the supplied values support an "
+                        "exact calculation. Questions must be vendor-specific and actionable. "
                         f"Return one JSON object matching this schema exactly: {schema}\n\n"
                         + json.dumps(payload, ensure_ascii=True)
                     )
@@ -416,6 +422,9 @@ def generate_project_narrative(
             "key_risks": narrative.key_risks[:4],
             "cost_optimisation_opportunities": narrative.cost_optimisation_opportunities[:3],
             "vendor_clarification_questions": narrative.vendor_clarification_questions[:5],
+            "critical_findings": narrative.critical_findings[:4],
+            "structured_cost_opportunities": narrative.structured_cost_opportunities[:2],
+            "decision_conditions": narrative.decision_conditions[:2],
         }
     )
 

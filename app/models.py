@@ -130,12 +130,33 @@ class ReportInsight(StrictModel):
     related_finding: str | None
 
 
+class CriticalFindingNarrative(StrictModel):
+    severity: Literal["High", "Medium", "Low"]
+    vendor: str
+    finding: str
+    business_impact: str
+    required_action: str
+    related_finding: str
+
+
+class CostOpportunityNarrative(StrictModel):
+    vendor: str
+    title: str
+    rationale: str
+    recommended_action: str
+    estimated_impact: str
+    related_finding: str | None
+
+
 class ProjectReportNarrative(StrictModel):
     executive_summary: str
     key_risks: list[ReportInsight]
     cost_optimisation_opportunities: list[ReportInsight]
     vendor_clarification_questions: list[str]
     evaluation_conclusion: str
+    critical_findings: list[CriticalFindingNarrative] = Field(default_factory=list)
+    structured_cost_opportunities: list[CostOpportunityNarrative] = Field(default_factory=list)
+    decision_conditions: list[str] = Field(default_factory=list)
 
 
 class ProjectDocumentExtraction(StrictModel):

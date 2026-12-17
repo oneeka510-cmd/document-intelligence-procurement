@@ -5,12 +5,15 @@ from __future__ import annotations
 import io
 from datetime import date
 from html import escape
+from pathlib import Path
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
     BaseDocTemplate,
@@ -53,6 +56,32 @@ RED = colors.HexColor("#B23A35")
 RED_BG = colors.HexColor("#FCEBE9")
 GREEN = colors.HexColor("#237A57")
 GREEN_BG = colors.HexColor("#EAF6F0")
+
+PROJECT_NAVY = colors.HexColor("#123A56")
+PROJECT_BLUE_GREY = colors.HexColor("#8FA7B8")
+PROJECT_TEXT = colors.HexColor("#202A31")
+PROJECT_GREY = colors.HexColor("#60707B")
+PROJECT_LINE = colors.HexColor("#D8DEE2")
+PROJECT_PALE = colors.HexColor("#F2F5F6")
+PROJECT_PALE_BLUE = colors.HexColor("#EEF3F6")
+PROJECT_RED = colors.HexColor("#A33B32")
+PROJECT_RED_PALE = colors.HexColor("#F8ECEA")
+PROJECT_AMBER = colors.HexColor("#936B24")
+PROJECT_AMBER_PALE = colors.HexColor("#FAF3E5")
+
+
+def _register_project_fonts() -> tuple[str, str]:
+    regular = Path(r"C:\Windows\Fonts\arial.ttf")
+    bold = Path(r"C:\Windows\Fonts\arialbd.ttf")
+    if regular.exists() and bold.exists():
+        if "ProjectReport" not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont("ProjectReport", str(regular)))
+            pdfmetrics.registerFont(TTFont("ProjectReport-Bold", str(bold)))
+        return "ProjectReport", "ProjectReport-Bold"
+    return "Helvetica", "Helvetica-Bold"
+
+
+PROJECT_FONT, PROJECT_FONT_BOLD = _register_project_fonts()
 
 
 BODY = ParagraphStyle("body", fontName="Helvetica", fontSize=8.8, leading=12, textColor=INK)
@@ -370,6 +399,176 @@ def _compact_notes(title: str, items, width: float, limit: int) -> Table:
     return table
 
 
+def _project_clean(value: object | None) -> str:
+    clean = str(value or "Not specified").strip()
+    for character in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
+        clean = clean.replace(character, "-")
+    return clean.replace("\u2026", "...")
+
+
+def _project_text(c, value, x, y, size=8, color=PROJECT_TEXT, bold=False):
+    c.setFont(PROJECT_FONT_BOLD if bold else PROJECT_FONT, size)
+    c.setFillColor(color)
+    c.drawString(x, y, _project_clean(value))
+
+
+def _project_right(c, value, x, y, size=8, color=PROJECT_TEXT, bold=False):
+    c.setFont(PROJECT_FONT_BOLD if bold else PROJECT_FONT, size)
+    c.setFillColor(color)
+    c.drawRightString(x, y, _project_clean(value))
+
+
+def _project_lines(value, size, width, bold=False, limit=None):
+    font_name = PROJECT_FONT_BOLD if bold else PROJECT_FONT
+    words = _project_clean(value).split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if not current or pdfmetrics.stringWidth(candidate, font_name, size) <= width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    if limit and len(lines) > limit:
+        lines = lines[:limit]
+        while lines[-1] and pdfmetrics.stringWidth(lines[-1] + "...", font_name, size) > width:
+            lines[-1] = lines[-1][:-1]
+        lines[-1] = lines[-1].rstrip() + "..."
+    return lines or ["Not specified"]
+
+
+def _project_wrapped(c, value, x, y, width, size=8, leading=10, color=PROJECT_TEXT, bold=False, limit=None):
+    for line in _project_lines(value, size, width, bold, limit):
+        _project_text(c, line, x, y, size, color, bold)
+        y -= leading
+    return y
+
+
+def _project_box(c, x, y, width, height, fill=colors.white, stroke=None, line_width=0.6):
+    c.setFillColor(fill)
+    c.setStrokeColor(stroke or fill)
+    c.setLineWidth(line_width)
+    c.rect(x, y, width, height, fill=1, stroke=1 if stroke else 0)
+
+
+def _project_rule(c, x1, y, x2, color=PROJECT_LINE, line_width=0.7):
+    c.setStrokeColor(color)
+    c.setLineWidth(line_width)
+    c.line(x1, y, x2, y)
+
+
+def _project_money(value, currency: str | None) -> str:
+    if value is None:
+        return "Not specified"
+    amount = float(value)
+    prefix = currency or "INR"
+    if abs(amount) >= 1_000_000:
+        return f"{prefix} {amount / 1_000_000:.2f}M"
+    if abs(amount) >= 1_000:
+        return f"{prefix} {amount / 1_000:.1f}K"
+    return f"{prefix} {amount:,.0f}"
+
+
+def _project_value(findings: list[ComparisonFinding], field: str, vendor_number: int) -> str:
+    for finding in findings:
+        if finding.field_or_item == field:
+            value = finding.vendor_1_value if vendor_number == 1 else finding.vendor_2_value
+            return _project_clean(value)
+    return "Not specified"
+
+
+def _project_coverage(findings: list[ComparisonFinding], vendor_number: int) -> str:
+    evidenced = 0
+    for finding in findings:
+        value = finding.vendor_1_value if vendor_number == 1 else finding.vendor_2_value
+        if value and str(value).strip().casefold() not in {"not specified", "none", "n/a"}:
+            evidenced += 1
+    return f"{evidenced} of {len(findings)} evidenced"
+
+
+def _project_boq_deviations(findings: list[ComparisonFinding], vendor_number: int) -> str:
+    count = 0
+    for finding in findings:
+        value = finding.vendor_1_value if vendor_number == 1 else finding.vendor_2_value
+        if not value or str(value).strip().casefold() in {"not specified", "none", "n/a"}:
+            count += 1
+        elif finding.status == "Deviation":
+            explanation = finding.explanation.casefold()
+            named_vendors = {
+                number for number in (1, 2) if f"vendor {number}" in explanation
+            }
+            if not named_vendors or vendor_number in named_vendors:
+                count += 1
+    return str(count)
+
+
+def _project_source_for_related(related: str, findings: list[ComparisonFinding]) -> str:
+    related_key = _project_clean(related).casefold()
+    for finding in findings:
+        if finding.field_or_item.casefold() == related_key or related_key in finding.field_or_item.casefold():
+            return _source(finding)
+    return "Validated comparison matrix"
+
+
+def _project_position(vendor_1: Quotation, vendor_2: Quotation, technical: list[ComparisonFinding]) -> str:
+    counts = []
+    for vendor_number in (1, 2):
+        count = sum(
+            1
+            for finding in technical
+            if (
+                (finding.vendor_1_value if vendor_number == 1 else finding.vendor_2_value)
+                and str(finding.vendor_1_value if vendor_number == 1 else finding.vendor_2_value).strip().casefold()
+                not in {"not specified", "none", "n/a"}
+            )
+        )
+        counts.append(count)
+    if counts[0] == counts[1]:
+        return "Both require follow-up"
+    vendor = vendor_1 if counts[0] > counts[1] else vendor_2
+    return f"{vendor.vendor_name or 'Vendor'} for clarification"
+
+
+def _project_price_difference(vendor_1: Quotation, vendor_2: Quotation) -> str:
+    if vendor_1.grand_total is None or vendor_2.grand_total is None:
+        return "Not quantifiable"
+    first = float(vendor_1.grand_total)
+    second = float(vendor_2.grand_total)
+    difference = abs(first - second)
+    lower = min(first, second)
+    percentage = difference / lower * 100 if lower else 0
+    currency = vendor_1.currency or vendor_2.currency or "INR"
+    return f"{_project_money(difference, currency)} ({percentage:.1f}%)"
+
+
+def _project_questions(questions: list[str]) -> list[str]:
+    selected: list[str] = []
+    prefixes: set[str] = set()
+    for question in questions:
+        prefix = question.split(":", 1)[0].strip().casefold()
+        if prefix not in prefixes:
+            selected.append(question)
+            prefixes.add(prefix)
+        if len(selected) == 3:
+            return selected
+    for question in questions:
+        if question not in selected:
+            selected.append(question)
+        if len(selected) == 3:
+            break
+    return selected
+
+
+def _project_question_vendor(value: str) -> str:
+    clean = _project_clean(value)
+    if clean.casefold() == "both vendors":
+        return "BOTH VENDORS"
+    return clean.split()[0].upper()
+
+
 def build_project_pdf(
     filenames: list[str],
     project_name: str | None,
@@ -380,89 +579,141 @@ def build_project_pdf(
     boq: list[ComparisonFinding],
     narrative: ProjectReportNarrative,
 ) -> bytes:
-    """Render the fixed-format techno-commercial evaluation report."""
-    vendor_names = f"{vendor_1.vendor_name or 'Vendor 1'} vs {vendor_2.vendor_name or 'Vendor 2'}"
-    buffer = io.BytesIO()
-    title = "Techno-Commercial Evaluation Report"
-    doc = _document(buffer, title, vendor_names)
+    """Render a one-page A4 portrait management evaluation."""
+    width, height = A4
+    left, right = 40, width - 40
+    content_width = right - left
+    vendor_1_name = vendor_1.vendor_name or "Vendor 1"
+    vendor_2_name = vendor_2.vendor_name or "Vendor 2"
+    all_findings = [*technical, *commercial, *boq]
     issues = [item for item in [*technical, *boq] if item.status != "Compliant"]
-    deviations = [item for item in boq if item.status == "Deviation"]
-    left_width = (CONTENT_W - 5 * mm) * 0.64
-    right_width = CONTENT_W - 5 * mm - left_width
-    exceptions = [item for item in [*technical, *boq] if item.status != "Compliant"][:6]
-    question_rows = [
-        Paragraph(f"<b>{number}.</b> {_text(_clip(question, 190))}", SMALL)
-        for number, question in enumerate(narrative.vendor_clarification_questions[:5], 1)
-    ] or [Paragraph("No clarification questions were generated.", SMALL)]
-    right_column = [
-        _compact_notes("Key risks", narrative.key_risks, right_width, 2),
-        Spacer(1, 2 * mm),
-        _compact_notes("Potential cost optimisation", narrative.cost_optimisation_opportunities, right_width, 1),
-        Spacer(1, 2 * mm),
-        Paragraph("PRIORITY VENDOR QUESTIONS", SUBSECTION),
-        *question_rows,
-        Spacer(1, 2 * mm),
-        Paragraph("EVALUATION CONCLUSION", SUBSECTION),
-        Paragraph(_text(narrative.evaluation_conclusion), SMALL),
+    buffer = io.BytesIO()
+    c = canvas.Canvas(buffer, pagesize=A4)
+    c.setTitle("Techno-Commercial Evaluation Report")
+    c.setAuthor("Document Intelligence")
+    _project_box(c, 0, 0, width, height, colors.white)
+
+    _project_text(c, "Techno-Commercial Evaluation Report", left, height - 52, 17, PROJECT_NAVY, True)
+    subtitle = f"{project_name or 'Industrial procurement package review'} | {vendor_1_name} vs {vendor_2_name}"
+    _project_text(c, _clip(subtitle, 105), left, height - 70, 8, PROJECT_GREY)
+    _project_right(c, "MANAGEMENT SUMMARY / REV 01", right, height - 52, 6.5, PROJECT_GREY, True)
+    _project_box(c, left, height - 89, content_width, 5, PROJECT_NAVY)
+    _project_box(c, left, height - 93, content_width, 1.7, PROJECT_BLUE_GREY)
+
+    _project_box(c, left, 672, content_width, 61, PROJECT_PALE_BLUE)
+    _project_box(c, left, 672, 4, 61, PROJECT_NAVY)
+    _project_text(c, "MANAGEMENT CONCLUSION", left + 14, 715, 7.1, PROJECT_NAVY, True)
+    _project_wrapped(c, narrative.executive_summary, left + 14, 696, content_width - 28, 8.2, 10.4, PROJECT_TEXT, True, 3)
+
+    stats = [
+        ("PROVISIONAL POSITION", _project_position(vendor_1, vendor_2, technical), PROJECT_NAVY, PROJECT_PALE),
+        ("PRICE DIFFERENCE", _project_price_difference(vendor_1, vendor_2), PROJECT_NAVY, PROJECT_PALE),
+        ("ITEMS REQUIRING REVIEW", str(len(issues)), PROJECT_RED if issues else PROJECT_NAVY, PROJECT_RED_PALE if issues else PROJECT_PALE),
     ]
-    left_column = [
-        Paragraph("DISCREPANCIES AND TECHNICAL SPECIFICATIONS", SUBSECTION),
-        Paragraph("Top exceptions only. Complete source-linked matrices remain available in the web results and API.", MUTED_SMALL),
-        Spacer(1, 1.5 * mm),
-        _exception_summary_table(exceptions, left_width),
-        Spacer(1, 3 * mm),
-        Paragraph("COMMERCIAL COMPARISON", SUBSECTION),
-        _commercial_summary_table(commercial, left_width),
+    stat_gap = 6
+    stat_width = (content_width - stat_gap * 2) / 3
+    for index, (label, value, accent, fill) in enumerate(stats):
+        x = left + index * (stat_width + stat_gap)
+        _project_box(c, x, 614, stat_width, 43, fill, PROJECT_LINE)
+        _project_box(c, x, 655, stat_width, 2, accent)
+        _project_text(c, label, x + 8, 641, 5.8, PROJECT_GREY, True)
+        _project_wrapped(c, value, x + 8, 624, stat_width - 16, 8.2, 8.5, accent, True, 2)
+
+    _project_text(c, "VENDOR COMPARISON", left, 594, 7.1, PROJECT_GREY, True)
+    table_top = 581
+    row_height = 13
+    header_height = 18
+    columns = [content_width * 0.35, content_width * 0.325, content_width * 0.325]
+    _project_box(c, left, table_top - header_height, content_width, header_height, PROJECT_NAVY)
+    headers = ["EVALUATION AREA", _clip(vendor_1_name.upper(), 24), _clip(vendor_2_name.upper(), 24)]
+    cursor = left
+    for label, column_width in zip(headers, columns):
+        _project_text(c, label, cursor + 7, table_top - 11, 5.7, colors.white, True)
+        cursor += column_width
+    comparison_rows = [
+        ("Quoted total", _project_money(vendor_1.grand_total, vendor_1.currency), _project_money(vendor_2.grand_total, vendor_2.currency)),
+        ("Technical coverage", _project_coverage(technical, 1), _project_coverage(technical, 2)),
+        ("BOQ deviations", _project_boq_deviations(boq, 1), _project_boq_deviations(boq, 2)),
+        ("Delivery", _project_value(commercial, "Delivery timeline", 1), _project_value(commercial, "Delivery timeline", 2)),
+        ("Warranty", _project_value(commercial, "Warranty", 1), _project_value(commercial, "Warranty", 2)),
+        ("Installation", "Included" if vendor_1.installation_commissioning_included else "Excluded" if vendor_1.installation_commissioning_included is False else "Not specified", "Included" if vendor_2.installation_commissioning_included else "Excluded" if vendor_2.installation_commissioning_included is False else "Not specified"),
+        ("Key exclusions", "; ".join(vendor_1.exclusions) or "None stated", "; ".join(vendor_2.exclusions) or "None stated"),
     ]
-    story = [
-        Spacer(1, 3 * mm),
-        Paragraph(title, TITLE),
-        Paragraph(f"{_text(project_name or 'Industrial procurement package review')} | <b>{_text(vendor_names)}</b>", BODY),
-        Spacer(1, 3 * mm),
-        Table(
-            [[
-                _metric("Documents reviewed", len(filenames), "good"),
-                _metric("Requirements checked", len(technical), "good"),
-                _metric("Review items", len(issues), "alert" if issues else "good"),
-                _metric("BOQ deviations", len(deviations), "risk" if deviations else "good"),
-            ]],
-            colWidths=[CONTENT_W / 4] * 4,
-            style=TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]),
-        ),
-        Spacer(1, 3 * mm),
-        Table(
-            [[Paragraph(_text(_clip(narrative.executive_summary, 300)), BODY)]],
-            colWidths=[CONTENT_W],
-            style=TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), PANEL),
-                ("LINEBEFORE", (0, 0), (0, -1), 3, TEAL),
-                ("BOX", (0, 0), (-1, -1), 0.5, LINE),
-                ("LEFTPADDING", (0, 0), (-1, -1), 10),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-                ("TOPPADDING", (0, 0), (-1, -1), 6),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ]),
-        ),
-        Spacer(1, 3 * mm),
-        Table(
-            [[left_column, "", right_column]],
-            colWidths=[left_width, 5 * mm, right_width],
-            hAlign="LEFT",
-            style=TableStyle([
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                ("TOPPADDING", (0, 0), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-            ]),
-        ),
-        Spacer(1, 2 * mm),
-        Paragraph(
-            "<b>Documents:</b> " + " | ".join(_text(name) for name in filenames),
-            MUTED_SMALL,
-        ),
-    ]
-    doc.build(story, canvasmaker=doc._report_canvas)
+    current_y = table_top - header_height
+    for row_index, row in enumerate(comparison_rows):
+        current_y -= row_height
+        _project_box(c, left, current_y, content_width, row_height, colors.white if row_index % 2 == 0 else PROJECT_PALE, PROJECT_LINE, 0.35)
+        cursor = left
+        for cell_index, (value, column_width) in enumerate(zip(row, columns)):
+            _project_text(c, _clip(value, 42 if cell_index else 30), cursor + 7, current_y + 4.1, 6.1, PROJECT_GREY if cell_index == 0 else PROJECT_TEXT, cell_index == 0)
+            cursor += column_width
+
+    _project_text(c, "NEEDS ATTENTION", left, 454, 7.1, PROJECT_GREY, True)
+    attention_top = 442
+    source_width = 152
+    _project_box(c, left, attention_top - 18, content_width, 18, PROJECT_NAVY)
+    _project_text(c, "FINDING, BUSINESS IMPACT AND REQUIRED ACTION", left + 8, attention_top - 11, 5.7, colors.white, True)
+    _project_text(c, "EVIDENCE SOURCE", right - source_width + 8, attention_top - 11, 5.7, colors.white, True)
+    attention_y = attention_top - 18
+    critical = narrative.critical_findings[:4]
+    if not critical:
+        critical = []
+    for item in critical:
+        attention_y -= 36
+        high = item.severity == "High"
+        fill = PROJECT_RED_PALE if high else PROJECT_AMBER_PALE if item.severity == "Medium" else PROJECT_PALE
+        tone = PROJECT_RED if high else PROJECT_AMBER if item.severity == "Medium" else PROJECT_GREY
+        _project_box(c, left, attention_y, content_width, 36, fill)
+        _project_text(c, item.severity.upper(), left + 8, attention_y + 24, 5.2, tone, True)
+        _project_wrapped(c, f"{item.vendor}: {item.finding}", left + 49, attention_y + 25, content_width - source_width - 57, 6.3, 7.5, PROJECT_TEXT, True, 1)
+        _project_wrapped(c, f"Impact: {item.business_impact}", left + 49, attention_y + 16.5, content_width - source_width - 57, 5.7, 7, PROJECT_GREY, False, 1)
+        _project_wrapped(c, f"Action: {item.required_action}", left + 49, attention_y + 8, content_width - source_width - 57, 5.7, 7, PROJECT_GREY, False, 1)
+        source = _project_source_for_related(item.related_finding, all_findings)
+        _project_wrapped(c, source, right - source_width + 8, attention_y + 22, source_width - 16, 5.7, 7, PROJECT_GREY, False, 3)
+        _project_rule(c, left, attention_y, right, colors.white, 0.8)
+    if len(critical) < 4:
+        blank_height = (4 - len(critical)) * 36
+        _project_box(c, left, attention_y - blank_height, content_width, blank_height, PROJECT_PALE)
+        if not critical:
+            _project_text(c, "No material exceptions were identified in the validated comparison.", left + 10, attention_y - 20, 6.5, PROJECT_GREY)
+        attention_y -= blank_height
+
+    _project_text(c, "COST OPTIMISATION", left, 260, 7.1, PROJECT_GREY, True)
+    _project_box(c, left, 197, content_width, 50, PROJECT_PALE_BLUE)
+    _project_box(c, left, 197, 3, 50, PROJECT_NAVY)
+    if narrative.structured_cost_opportunities:
+        opportunity = narrative.structured_cost_opportunities[0]
+        _project_text(c, f"{opportunity.vendor}: {_clip(opportunity.title, 78)}", left + 13, 231, 7.2, PROJECT_NAVY, True)
+        _project_wrapped(c, f"Why: {opportunity.rationale}", left + 13, 218, content_width - 26, 6.2, 7.3, PROJECT_GREY, False, 1)
+        _project_wrapped(c, f"Action: {opportunity.recommended_action} | Impact: {opportunity.estimated_impact}", left + 13, 207, content_width - 26, 6.2, 7.3, PROJECT_TEXT, False, 2)
+    else:
+        _project_text(c, "No defensible cost opportunity was supported by the validated findings.", left + 13, 220, 6.5, PROJECT_GREY)
+
+    _project_text(c, "PRIORITY VENDOR QUESTIONS", left, 180, 7.1, PROJECT_GREY, True)
+    questions = _project_questions(narrative.vendor_clarification_questions)
+    question_y = 163
+    for number, question in enumerate(questions, 1):
+        vendor_label, separator, detail = question.partition(":")
+        if not separator:
+            vendor_label, detail = "Both vendors", question
+        _project_text(c, f"{number:02d}", left, question_y, 6.2, PROJECT_NAVY, True)
+        _project_text(c, _project_question_vendor(vendor_label), left + 22, question_y, 5.8, PROJECT_NAVY, True)
+        _project_wrapped(c, detail.strip(), left + 116, question_y, content_width - 116, 6.3, 7.4, PROJECT_TEXT, False, 2)
+        question_y -= 20
+    if not questions:
+        _project_text(c, "No clarification questions were generated.", left, question_y, 6.5, PROJECT_GREY)
+
+    _project_box(c, left, 58, content_width, 46, PROJECT_PALE)
+    _project_box(c, left, 58, 4, 46, PROJECT_NAVY)
+    _project_text(c, "DECISION CONDITION", left + 13, 86, 7.1, PROJECT_NAVY, True)
+    condition = narrative.decision_conditions[0] if narrative.decision_conditions else narrative.evaluation_conclusion
+    _project_wrapped(c, condition, left + 118, 86, content_width - 131, 6.7, 8.2, PROJECT_TEXT, True, 3)
+
+    _project_rule(c, left, 34, right, colors.HexColor("#56636B"), 0.8)
+    _project_text(c, f"Generated {date.today().strftime('%d %b %Y')} | AI-assisted, human review required", left, 20, 6.5, colors.HexColor("#3F4A50"))
+    _project_right(c, f"{len(filenames)} source documents | Page 1 of 1", right, 20, 6.5, colors.HexColor("#3F4A50"))
+    c.showPage()
+    c.save()
     return buffer.getvalue()
 
 
