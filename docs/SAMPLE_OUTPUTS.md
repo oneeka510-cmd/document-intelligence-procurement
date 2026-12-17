@@ -10,8 +10,7 @@ The video shows the website, both workflows, structured browser results, and bot
 
 ## Workflow 1 outputs
 
-- [AI-backed techno-commercial evaluation](../output/pdf/ai_techno_commercial_evaluation.pdf)
-- [Deterministic sample evaluation](../output/pdf/sample_techno_commercial_evaluation.pdf)
+- [One-page management evaluation](../output/pdf/sample_techno_commercial_evaluation.pdf)
 - [Report preview](../frontend/sample-report-preview.png)
 
 The sample evaluation demonstrates:
