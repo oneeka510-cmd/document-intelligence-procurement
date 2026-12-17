@@ -8,6 +8,21 @@
 
 No database or separate frontend build tool is required.
 
+## Recommended public prototype deployment: Render
+
+The repository includes `render.yaml`, which defines a free Python web service, health check, start command, model configuration, and controlled public-demo mode.
+
+1. Sign in to Render and select **New > Blueprint**.
+2. Connect the `oneeka510-cmd/document-intelligence-procurement` repository.
+3. Allow Render to read the root `render.yaml` blueprint.
+4. Enter `GROQ_API_KEY` when Render requests the secret value.
+5. Create the service and wait for the `/health` check to pass.
+6. Open the generated `onrender.com` URL and run both fictional sample workflows.
+
+`PUBLIC_DEMO_MODE=true` is set by the blueprint. In this mode, the browser disables custom file selection and the API independently verifies every submitted file against the bundled fictional samples. This protects inference quota and prevents the public service from collecting external documents.
+
+Render free services can sleep after inactivity, so the first request may take approximately one minute while the service starts. See [Render free service documentation](https://render.com/docs/free).
+
 ## 1. Obtain the source
 
 ```powershell
