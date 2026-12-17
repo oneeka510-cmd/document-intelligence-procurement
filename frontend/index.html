@@ -163,6 +163,27 @@
     </div>
   </div>
 
+  <div class="evidence-overlay" id="evidence-overlay" hidden>
+    <section class="evidence-dialog" id="evidence-dialog" role="dialog" aria-modal="true" aria-labelledby="evidence-title">
+      <header class="evidence-dialog-header">
+        <div>
+          <span class="eyebrow">SOURCE TRACE</span>
+          <h2 id="evidence-title">Finding evidence</h2>
+        </div>
+        <button class="evidence-close" id="evidence-close" type="button" aria-label="Close evidence panel">Close</button>
+      </header>
+      <div class="evidence-dialog-body">
+        <p class="evidence-rationale" id="evidence-rationale"></p>
+        <div class="evidence-context" id="evidence-context"></div>
+        <div class="evidence-list-heading">
+          <h3>Supporting sources</h3>
+          <span id="evidence-source-count"></span>
+        </div>
+        <div class="evidence-list" id="evidence-list"></div>
+      </div>
+    </section>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <footer>
