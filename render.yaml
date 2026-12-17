@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: document-intelligence-procurement
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.4
+      - key: PUBLIC_DEMO_MODE
+        value: "true"
+      - key: ALLOW_DETERMINISTIC_FALLBACK
+        value: "true"
+      - key: GROQ_MODEL_ID
+        value: openai/gpt-oss-20b
+      - key: GROQ_NARRATIVE_MODEL_ID
+        value: qwen/qwen3.8-27b
+      - key: GROQ_API_KEY
+        sync: false
