@@ -63,8 +63,8 @@ def analyze_project(
         vendor_1 = fallback_quotation(vendor_1_document)
         vendor_2 = fallback_quotation(vendor_2_document)
         warnings.append(
-            "AI project extraction was unavailable; deterministic fallback was used for "
-            "the bundled demonstration layout."
+            "The AI extraction service was temporarily unavailable after automatic retries. "
+            "The validated sample parser completed this demonstration instead."
         )
     boq_items = extract_boq(boq_data, boq_filename)
 
@@ -144,8 +144,8 @@ def analyze_po_invoice(
         purchase_order = fallback_purchase_document(po_document, "purchase_order")
         invoice = fallback_purchase_document(invoice_document, "invoice")
         warnings.append(
-            "AI extraction was unavailable; deterministic fallback was used for "
-            "the bundled demonstration layout."
+            "The AI extraction service was temporarily unavailable after automatic retries. "
+            "The validated sample parser completed this demonstration instead."
         )
     findings = compare_po_invoice(purchase_order, invoice)
     report = po_invoice_report(

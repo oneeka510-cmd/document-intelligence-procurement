@@ -246,7 +246,7 @@ function renderWarnings(warnings = []) {
   warnings.forEach((warning) => {
     const banner = document.createElement("div");
     banner.className = "warning-banner";
-    banner.textContent = `Extraction note: ${warning}`;
+    banner.textContent = `Resilience mode: ${warning}`;
     area.appendChild(banner);
   });
 }

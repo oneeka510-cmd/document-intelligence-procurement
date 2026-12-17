@@ -62,3 +62,22 @@ def test_management_report_is_one_page_portrait_with_decision_sections():
     assert "Page 1 of 1" in text
     assert "..." not in text
     assert "\u2026" not in text
+
+    compact_payload = build_project_pdf(
+        ["requirements.pdf", "boq.xlsx", "vendor_1.pdf", "vendor_2.pdf"],
+        requirements.project_name,
+        vendor_1,
+        vendor_2,
+        technical,
+        commercial,
+        boq,
+        narrative.model_copy(
+            update={"critical_findings": narrative.critical_findings[:2]}
+        ),
+    )
+    compact_document = pymupdf.open(stream=compact_payload, filetype="pdf")
+    assert len(compact_document) == 1
+    cost_heading = next(
+        word for word in compact_document[0].get_text("words") if word[4] == "COST"
+    )
+    assert cost_heading[1] < 540

@@ -95,6 +95,26 @@ def _json_result_with_rate_retry(chat: BaseChatModel, messages: list) -> dict:
                 error
             ).casefold():
                 time.sleep(0.5)
+            elif minute_match := re.search(
+                r"try again in ([0-9.]+)m", str(error), re.IGNORECASE
+            ):
+                time.sleep(min(float(minute_match.group(1)) * 60 + 1.5, 30.0))
+            elif any(
+                marker in str(error).casefold()
+                for marker in (
+                    "rate limit",
+                    "429",
+                    "timeout",
+                    "timed out",
+                    "connection",
+                    "service unavailable",
+                    "internal server error",
+                    "502",
+                    "503",
+                    "504",
+                )
+            ):
+                time.sleep(min(2 ** attempt, 8))
             else:
                 raise
     raise RuntimeError("JSON generation retry loop ended unexpectedly")
@@ -295,37 +315,38 @@ def extract_project_documents(
     )
     provider_name = "AI provider"
     try:
-        chat, provider_name = _chat_model(max_tokens=6000)
+        chat, provider_name = _chat_model(max_tokens=4200)
         schema = json.dumps(ProjectDocumentExtraction.model_json_schema())
-        result = _json_result_with_rate_retry(
-            chat,
-            [
-                SystemMessage(content=SYSTEM_INSTRUCTIONS),
-                HumanMessage(
-                    content=(
-                        "Extract the technical requirements and both vendor quotations into "
-                        "their matching fields. Keep vendor 1 and vendor 2 separate. Extract "
-                        "every priced line, explicitly stated specification, commercial total, "
-                        "delivery term, warranty, installation scope, and exclusion. For a "
-                        "requirement such as 'Nominal throughput 1.5 t/h', set requirement to "
-                        "'Nominal throughput', required_value to '1.5', unit to 't/h', and "
-                        "applies_to to the equipment name. Return one JSON object matching this "
-                        f"schema exactly: {schema}\n\n"
-                        + documents
-                    )
-                ),
-            ],
-        )
+        messages = [
+            SystemMessage(content=SYSTEM_INSTRUCTIONS),
+            HumanMessage(
+                content=(
+                    "Extract the technical requirements and both vendor quotations into "
+                    "their matching fields. Keep vendor 1 and vendor 2 separate. Extract "
+                    "every priced line, explicitly stated specification, commercial total, "
+                    "delivery term, warranty, installation scope, and exclusion. For a "
+                    "requirement such as 'Nominal throughput 1.5 t/h', set requirement to "
+                    "'Nominal throughput', required_value to '1.5', unit to 't/h', and "
+                    "applies_to to the equipment name. Return one JSON object matching this "
+                    f"schema exactly: {schema}\n\n"
+                    + documents
+                )
+            ),
+        ]
+        validation_error = None
+        for validation_attempt in range(2):
+            result = _json_result_with_rate_retry(chat, messages)
+            try:
+                return ProjectDocumentExtraction.model_validate(
+                    _normalise_project_payload(result)
+                )
+            except Exception as error:
+                validation_error = error
+                if validation_attempt == 0:
+                    time.sleep(0.75)
+        raise validation_error or RuntimeError("Project extraction validation failed")
     except Exception as error:
         raise RuntimeError(f"{provider_name} project extraction failed: {error}") from error
-    try:
-        return ProjectDocumentExtraction.model_validate(
-            _normalise_project_payload(result)
-        )
-    except Exception as error:
-        raise RuntimeError(
-            f"{provider_name} project extraction validation failed: {error}"
-        ) from error
 
 
 def generate_project_narrative(

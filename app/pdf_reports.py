@@ -678,8 +678,6 @@ def build_project_pdf(
     _project_text(c, "EVIDENCE SOURCE", right - source_width + 8, attention_top - 11, 5.7, colors.white, True)
     attention_y = attention_top - 18
     critical = narrative.critical_findings[:4]
-    if not critical:
-        critical = []
     for item in critical:
         attention_y -= 36
         high = item.severity == "High"
@@ -694,27 +692,30 @@ def build_project_pdf(
         source = _project_source_for_related(item.related_finding, all_findings)
         _project_fit_wrapped(c, source, right - source_width + 8, attention_y + 22, source_width - 16, 4, 5.7, 4.2, 1.16, PROJECT_GREY)
         _project_rule(c, left, attention_y, right, colors.white, 0.8)
-    if len(critical) < 4:
-        blank_height = (4 - len(critical)) * 36
-        _project_box(c, left, attention_y - blank_height, content_width, blank_height, PROJECT_PALE)
-        if not critical:
-            _project_text(c, "No material exceptions were identified in the validated comparison.", left + 10, attention_y - 20, 6.5, PROJECT_GREY)
-        attention_y -= blank_height
+    displayed_rows = len(critical)
+    if not critical:
+        attention_y -= 36
+        displayed_rows = 1
+        _project_box(c, left, attention_y, content_width, 36, PROJECT_PALE)
+        _project_text(c, "No material exceptions were identified in the validated comparison.", left + 10, attention_y + 14, 6.5, PROJECT_GREY)
 
-    _project_text(c, "COST OPTIMISATION", left, 260, 7.1, PROJECT_GREY, True)
-    _project_box(c, left, 197, content_width, 50, PROJECT_PALE_BLUE)
-    _project_box(c, left, 197, 3, 50, PROJECT_NAVY)
+    section_shift = (4 - displayed_rows) * 36
+    cost_label_y = 260 + section_shift
+    cost_panel_y = 197 + section_shift
+    _project_text(c, "COST OPTIMISATION", left, cost_label_y, 7.1, PROJECT_GREY, True)
+    _project_box(c, left, cost_panel_y, content_width, 50, PROJECT_PALE_BLUE)
+    _project_box(c, left, cost_panel_y, 3, 50, PROJECT_NAVY)
     if narrative.structured_cost_opportunities:
         opportunity = narrative.structured_cost_opportunities[0]
-        _project_fit_line(c, f"{opportunity.vendor}: {opportunity.title}", left + 13, 231, content_width - 26, 7.2, 5.2, PROJECT_NAVY, True)
-        _project_fit_line(c, f"Why: {opportunity.rationale}", left + 13, 218, content_width - 26, 6.2, 4.3, PROJECT_GREY)
-        _project_fit_wrapped(c, f"Action: {opportunity.recommended_action} | Impact: {opportunity.estimated_impact}", left + 13, 207, content_width - 26, 2, 6.2, 4.3, 1.16, PROJECT_TEXT)
+        _project_fit_line(c, f"{opportunity.vendor}: {opportunity.title}", left + 13, 231 + section_shift, content_width - 26, 7.2, 5.2, PROJECT_NAVY, True)
+        _project_fit_line(c, f"Why: {opportunity.rationale}", left + 13, 218 + section_shift, content_width - 26, 6.2, 4.3, PROJECT_GREY)
+        _project_fit_wrapped(c, f"Action: {opportunity.recommended_action} | Impact: {opportunity.estimated_impact}", left + 13, 207 + section_shift, content_width - 26, 2, 6.2, 4.3, 1.16, PROJECT_TEXT)
     else:
-        _project_text(c, "No defensible cost opportunity was supported by the validated findings.", left + 13, 220, 6.5, PROJECT_GREY)
+        _project_text(c, "No defensible cost opportunity was supported by the validated findings.", left + 13, 220 + section_shift, 6.5, PROJECT_GREY)
 
-    _project_text(c, "PRIORITY VENDOR QUESTIONS", left, 180, 7.1, PROJECT_GREY, True)
+    _project_text(c, "PRIORITY VENDOR QUESTIONS", left, 180 + section_shift, 7.1, PROJECT_GREY, True)
     questions = _project_questions(narrative.vendor_clarification_questions)
-    question_y = 163
+    question_y = 163 + section_shift
     for number, question in enumerate(questions, 1):
         vendor_label, separator, detail = question.partition(":")
         if not separator:
