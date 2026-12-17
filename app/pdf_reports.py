@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 from datetime import date
 from html import escape
 from pathlib import Path
@@ -403,7 +404,8 @@ def _project_clean(value: object | None) -> str:
     clean = str(value or "Not specified").strip()
     for character in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
         clean = clean.replace(character, "-")
-    return clean.replace("\u2026", "...")
+    clean = clean.replace("\u2026", ".")
+    return re.sub(r"\.{2,}", ".", clean)
 
 
 def _project_text(c, value, x, y, size=8, color=PROJECT_TEXT, bold=False):
@@ -432,17 +434,37 @@ def _project_lines(value, size, width, bold=False, limit=None):
             current = word
     if current:
         lines.append(current)
-    if limit and len(lines) > limit:
-        lines = lines[:limit]
-        while lines[-1] and pdfmetrics.stringWidth(lines[-1] + "...", font_name, size) > width:
-            lines[-1] = lines[-1][:-1]
-        lines[-1] = lines[-1].rstrip() + "..."
     return lines or ["Not specified"]
 
 
 def _project_wrapped(c, value, x, y, width, size=8, leading=10, color=PROJECT_TEXT, bold=False, limit=None):
     for line in _project_lines(value, size, width, bold, limit):
         _project_text(c, line, x, y, size, color, bold)
+        y -= leading
+    return y
+
+
+def _project_fit_line(c, value, x, y, width, size=8, min_size=4.5, color=PROJECT_TEXT, bold=False):
+    font_name = PROJECT_FONT_BOLD if bold else PROJECT_FONT
+    clean = _project_clean(value)
+    fitted = size
+    while fitted > min_size and pdfmetrics.stringWidth(clean, font_name, fitted) > width:
+        fitted = max(min_size, fitted - 0.2)
+    _project_text(c, clean, x, y, fitted, color, bold)
+
+
+def _project_fit_wrapped(
+    c, value, x, y, width, max_lines, size=8, min_size=4.5,
+    leading_ratio=1.24, color=PROJECT_TEXT, bold=False
+):
+    fitted = size
+    lines = _project_lines(value, fitted, width, bold)
+    while len(lines) > max_lines and fitted > min_size:
+        fitted = max(min_size, fitted - 0.2)
+        lines = _project_lines(value, fitted, width, bold)
+    leading = fitted * leading_ratio
+    for line in lines:
+        _project_text(c, line, x, y, fitted, color, bold)
         y -= leading
     return y
 
@@ -595,7 +617,7 @@ def build_project_pdf(
 
     _project_text(c, "Techno-Commercial Evaluation Report", left, height - 52, 17, PROJECT_NAVY, True)
     subtitle = f"{project_name or 'Industrial procurement package review'} | {vendor_1_name} vs {vendor_2_name}"
-    _project_text(c, _clip(subtitle, 105), left, height - 70, 8, PROJECT_GREY)
+    _project_fit_line(c, subtitle, left, height - 70, content_width, 8, 5.5, PROJECT_GREY)
     _project_right(c, "MANAGEMENT SUMMARY / REV 01", right, height - 52, 6.5, PROJECT_GREY, True)
     _project_box(c, left, height - 89, content_width, 5, PROJECT_NAVY)
     _project_box(c, left, height - 93, content_width, 1.7, PROJECT_BLUE_GREY)
@@ -603,7 +625,7 @@ def build_project_pdf(
     _project_box(c, left, 672, content_width, 61, PROJECT_PALE_BLUE)
     _project_box(c, left, 672, 4, 61, PROJECT_NAVY)
     _project_text(c, "MANAGEMENT CONCLUSION", left + 14, 715, 7.1, PROJECT_NAVY, True)
-    _project_wrapped(c, narrative.executive_summary, left + 14, 696, content_width - 28, 8.2, 10.4, PROJECT_TEXT, True, 3)
+    _project_fit_wrapped(c, narrative.executive_summary, left + 14, 696, content_width - 28, 3, 8.2, 6.2, 1.24, PROJECT_TEXT, True)
 
     stats = [
         ("PROVISIONAL POSITION", _project_position(vendor_1, vendor_2, technical), PROJECT_NAVY, PROJECT_PALE),
@@ -617,7 +639,7 @@ def build_project_pdf(
         _project_box(c, x, 614, stat_width, 43, fill, PROJECT_LINE)
         _project_box(c, x, 655, stat_width, 2, accent)
         _project_text(c, label, x + 8, 641, 5.8, PROJECT_GREY, True)
-        _project_wrapped(c, value, x + 8, 624, stat_width - 16, 8.2, 8.5, accent, True, 2)
+        _project_fit_wrapped(c, value, x + 8, 624, stat_width - 16, 2, 8.2, 5.5, 1.05, accent, True)
 
     _project_text(c, "VENDOR COMPARISON", left, 594, 7.1, PROJECT_GREY, True)
     table_top = 581
@@ -625,10 +647,10 @@ def build_project_pdf(
     header_height = 18
     columns = [content_width * 0.35, content_width * 0.325, content_width * 0.325]
     _project_box(c, left, table_top - header_height, content_width, header_height, PROJECT_NAVY)
-    headers = ["EVALUATION AREA", _clip(vendor_1_name.upper(), 24), _clip(vendor_2_name.upper(), 24)]
+    headers = ["EVALUATION AREA", vendor_1_name.upper(), vendor_2_name.upper()]
     cursor = left
     for label, column_width in zip(headers, columns):
-        _project_text(c, label, cursor + 7, table_top - 11, 5.7, colors.white, True)
+        _project_fit_line(c, label, cursor + 7, table_top - 11, column_width - 14, 5.7, 4.2, colors.white, True)
         cursor += column_width
     comparison_rows = [
         ("Quoted total", _project_money(vendor_1.grand_total, vendor_1.currency), _project_money(vendor_2.grand_total, vendor_2.currency)),
@@ -645,7 +667,7 @@ def build_project_pdf(
         _project_box(c, left, current_y, content_width, row_height, colors.white if row_index % 2 == 0 else PROJECT_PALE, PROJECT_LINE, 0.35)
         cursor = left
         for cell_index, (value, column_width) in enumerate(zip(row, columns)):
-            _project_text(c, _clip(value, 42 if cell_index else 30), cursor + 7, current_y + 4.1, 6.1, PROJECT_GREY if cell_index == 0 else PROJECT_TEXT, cell_index == 0)
+            _project_fit_line(c, value, cursor + 7, current_y + 4.1, column_width - 14, 6.1, 4.2, PROJECT_GREY if cell_index == 0 else PROJECT_TEXT, cell_index == 0)
             cursor += column_width
 
     _project_text(c, "NEEDS ATTENTION", left, 454, 7.1, PROJECT_GREY, True)
@@ -665,11 +687,12 @@ def build_project_pdf(
         tone = PROJECT_RED if high else PROJECT_AMBER if item.severity == "Medium" else PROJECT_GREY
         _project_box(c, left, attention_y, content_width, 36, fill)
         _project_text(c, item.severity.upper(), left + 8, attention_y + 24, 5.2, tone, True)
-        _project_wrapped(c, f"{item.vendor}: {item.finding}", left + 49, attention_y + 25, content_width - source_width - 57, 6.3, 7.5, PROJECT_TEXT, True, 1)
-        _project_wrapped(c, f"Impact: {item.business_impact}", left + 49, attention_y + 16.5, content_width - source_width - 57, 5.7, 7, PROJECT_GREY, False, 1)
-        _project_wrapped(c, f"Action: {item.required_action}", left + 49, attention_y + 8, content_width - source_width - 57, 5.7, 7, PROJECT_GREY, False, 1)
+        finding_width = content_width - source_width - 57
+        _project_fit_line(c, f"{_project_question_vendor(item.vendor)}: {item.finding}", left + 49, attention_y + 25, finding_width, 6.3, 4.4, PROJECT_TEXT, True)
+        _project_fit_line(c, f"Impact: {item.business_impact}", left + 49, attention_y + 16.5, finding_width, 5.7, 4.2, PROJECT_GREY)
+        _project_fit_line(c, f"Action: {item.required_action}", left + 49, attention_y + 8, finding_width, 5.7, 4.2, PROJECT_GREY)
         source = _project_source_for_related(item.related_finding, all_findings)
-        _project_wrapped(c, source, right - source_width + 8, attention_y + 22, source_width - 16, 5.7, 7, PROJECT_GREY, False, 3)
+        _project_fit_wrapped(c, source, right - source_width + 8, attention_y + 22, source_width - 16, 4, 5.7, 4.2, 1.16, PROJECT_GREY)
         _project_rule(c, left, attention_y, right, colors.white, 0.8)
     if len(critical) < 4:
         blank_height = (4 - len(critical)) * 36
@@ -683,9 +706,9 @@ def build_project_pdf(
     _project_box(c, left, 197, 3, 50, PROJECT_NAVY)
     if narrative.structured_cost_opportunities:
         opportunity = narrative.structured_cost_opportunities[0]
-        _project_text(c, f"{opportunity.vendor}: {_clip(opportunity.title, 78)}", left + 13, 231, 7.2, PROJECT_NAVY, True)
-        _project_wrapped(c, f"Why: {opportunity.rationale}", left + 13, 218, content_width - 26, 6.2, 7.3, PROJECT_GREY, False, 1)
-        _project_wrapped(c, f"Action: {opportunity.recommended_action} | Impact: {opportunity.estimated_impact}", left + 13, 207, content_width - 26, 6.2, 7.3, PROJECT_TEXT, False, 2)
+        _project_fit_line(c, f"{opportunity.vendor}: {opportunity.title}", left + 13, 231, content_width - 26, 7.2, 5.2, PROJECT_NAVY, True)
+        _project_fit_line(c, f"Why: {opportunity.rationale}", left + 13, 218, content_width - 26, 6.2, 4.3, PROJECT_GREY)
+        _project_fit_wrapped(c, f"Action: {opportunity.recommended_action} | Impact: {opportunity.estimated_impact}", left + 13, 207, content_width - 26, 2, 6.2, 4.3, 1.16, PROJECT_TEXT)
     else:
         _project_text(c, "No defensible cost opportunity was supported by the validated findings.", left + 13, 220, 6.5, PROJECT_GREY)
 
@@ -698,7 +721,7 @@ def build_project_pdf(
             vendor_label, detail = "Both vendors", question
         _project_text(c, f"{number:02d}", left, question_y, 6.2, PROJECT_NAVY, True)
         _project_text(c, _project_question_vendor(vendor_label), left + 22, question_y, 5.8, PROJECT_NAVY, True)
-        _project_wrapped(c, detail.strip(), left + 116, question_y, content_width - 116, 6.3, 7.4, PROJECT_TEXT, False, 2)
+        _project_fit_wrapped(c, detail.strip(), left + 116, question_y, content_width - 116, 2, 6.3, 4.5, 1.16, PROJECT_TEXT)
         question_y -= 20
     if not questions:
         _project_text(c, "No clarification questions were generated.", left, question_y, 6.5, PROJECT_GREY)
@@ -707,7 +730,7 @@ def build_project_pdf(
     _project_box(c, left, 58, 4, 46, PROJECT_NAVY)
     _project_text(c, "DECISION CONDITION", left + 13, 86, 7.1, PROJECT_NAVY, True)
     condition = narrative.decision_conditions[0] if narrative.decision_conditions else narrative.evaluation_conclusion
-    _project_wrapped(c, condition, left + 118, 86, content_width - 131, 6.7, 8.2, PROJECT_TEXT, True, 3)
+    _project_fit_wrapped(c, condition, left + 118, 86, content_width - 131, 3, 6.7, 4.8, 1.2, PROJECT_TEXT, True)
 
     _project_rule(c, left, 34, right, colors.HexColor("#56636B"), 0.8)
     _project_text(c, f"Generated {date.today().strftime('%d %b %Y')} | AI-assisted, human review required", left, 20, 6.5, colors.HexColor("#3F4A50"))

@@ -60,3 +60,5 @@ def test_management_report_is_one_page_portrait_with_decision_sections():
     assert "Meridian" in text
     assert "NovaProcess" in text
     assert "Page 1 of 1" in text
+    assert "..." not in text
+    assert "\u2026" not in text

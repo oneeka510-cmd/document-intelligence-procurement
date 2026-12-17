@@ -18,9 +18,9 @@ from app.models import (
 
 def _critical_impact(finding: ComparisonFinding) -> str:
     if finding.category == "BOQ":
-        return "The quoted scope differs from the required quantity or package and may affect capacity or evaluated cost."
+        return "The scope variance may affect capacity and evaluated cost."
     if finding.status == "Not specified":
-        return "Compliance and commercial completeness cannot be confirmed from the submitted quotation."
+        return "Compliance and price completeness cannot be confirmed."
     if finding.category == "Commercial":
         return "The offers are not yet comparable on a common commercial basis."
     return "The offered value requires technical confirmation before the quotation can be treated as compliant."
@@ -28,9 +28,9 @@ def _critical_impact(finding: ComparisonFinding) -> str:
 
 def _critical_action(finding: ComparisonFinding) -> str:
     if finding.category == "BOQ":
-        return "Request a revised quotation matching the BOQ quantity, unit and complete package scope."
+        return "Request a revised offer matching the complete BOQ scope."
     if finding.status == "Not specified":
-        return "Obtain a signed technical confirmation and supporting vendor datasheet."
+        return "Obtain signed confirmation and a supporting datasheet."
     return "Obtain written clarification and reflect the confirmed position in the revised offer."
 
 
@@ -42,11 +42,17 @@ def _critical_from_findings(findings: list[ComparisonFinding]) -> list[CriticalF
     output: list[CriticalFindingNarrative] = []
     for item in selected:
         scope = _question_scope(item)
+        if item.category == "BOQ":
+            finding_text = f"{item.field_or_item} does not match the required BOQ scope."
+        elif item.status == "Not specified":
+            finding_text = f"{item.field_or_item} is not stated in the submitted offer."
+        else:
+            finding_text = f"{item.field_or_item} requires technical confirmation."
         output.append(
             CriticalFindingNarrative(
                 severity="High" if item.status == "Deviation" else "Medium",
                 vendor={"vendor_1": "Vendor 1", "vendor_2": "Vendor 2", "both": "Both vendors"}[scope],
-                finding=f"{item.field_or_item}: {item.explanation}",
+                finding=finding_text,
                 business_impact=_critical_impact(item),
                 required_action=_critical_action(item),
                 related_finding=item.field_or_item,
