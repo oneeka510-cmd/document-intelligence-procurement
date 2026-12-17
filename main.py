@@ -1,5 +1,7 @@
 """FastAPI service for analyzing a public image or document with GPT."""
 
+import hashlib
+import hmac
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -13,7 +15,7 @@ from pydantic import BaseModel, Field
 load_dotenv()
 
 from matcher import analyze_document_with_gpt, is_configured
-from app.config import DEMO_NOTICE, configured_ai_provider
+from app.config import DEMO_NOTICE, configured_ai_provider, public_demo_mode
 from app.llm import is_ai_configured, is_groq_configured, is_huggingface_configured
 from app.models import POInvoiceAnalysis, ProjectAnalysis
 from app.service import analyze_po_invoice, analyze_project
@@ -125,10 +127,15 @@ def health_check():
         "groq_configured": is_groq_configured(),
         "huggingface_configured": is_huggingface_configured(),
         "openai_configured": is_configured(),
+        "public_demo_mode": public_demo_mode(),
     }
 
 
-async def _read_upload(upload: UploadFile, allowed_extensions: set[str]) -> tuple[bytes, str]:
+async def _read_upload(
+    upload: UploadFile,
+    allowed_extensions: set[str],
+    public_sample_name: str,
+) -> tuple[bytes, str]:
     filename = upload.filename or "uploaded-file"
     extension = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if extension not in allowed_extensions:
@@ -139,6 +146,21 @@ async def _read_upload(upload: UploadFile, allowed_extensions: set[str]) -> tupl
         raise HTTPException(status_code=422, detail=f"{filename} is empty")
     if len(data) > 15 * 1024 * 1024:
         raise HTTPException(status_code=413, detail=f"{filename} exceeds the 15 MB demo limit")
+    if public_demo_mode():
+        sample_path = PROJECT_ROOT / "sample_documents" / public_sample_name
+        expected_data = sample_path.read_bytes()
+        supplied_digest = hashlib.sha256(data).digest()
+        expected_digest = hashlib.sha256(expected_data).digest()
+        if filename != public_sample_name or not hmac.compare_digest(
+            supplied_digest, expected_digest
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "The public prototype accepts only its bundled fictional "
+                    "sample documents. Custom uploads are disabled."
+                ),
+            )
     return data, filename
 
 
@@ -152,10 +174,18 @@ async def project_intelligence(
     """Extract and compare technical requirements, BOQ, and two quotations."""
     if not is_ai_configured():
         raise HTTPException(status_code=500, detail="No AI provider key is configured")
-    technical_data, technical_name = await _read_upload(technical_requirements, {".pdf"})
-    boq_data, boq_name = await _read_upload(boq, {".xlsx", ".csv"})
-    vendor_1_data, vendor_1_name = await _read_upload(vendor_quotation_1, {".pdf"})
-    vendor_2_data, vendor_2_name = await _read_upload(vendor_quotation_2, {".pdf"})
+    technical_data, technical_name = await _read_upload(
+        technical_requirements, {".pdf"}, "Asterion_Technical_Requirements.pdf"
+    )
+    boq_data, boq_name = await _read_upload(
+        boq, {".xlsx", ".csv"}, "Asterion_BOQ.xlsx"
+    )
+    vendor_1_data, vendor_1_name = await _read_upload(
+        vendor_quotation_1, {".pdf"}, "Meridian_Quotation.pdf"
+    )
+    vendor_2_data, vendor_2_name = await _read_upload(
+        vendor_quotation_2, {".pdf"}, "NovaProcess_Quotation.pdf"
+    )
     try:
         return await run_in_threadpool(
             analyze_project,
@@ -180,8 +210,12 @@ async def po_invoice_check(
     """Extract a purchase order and invoice and flag deterministic mismatches."""
     if not is_ai_configured():
         raise HTTPException(status_code=500, detail="No AI provider key is configured")
-    po_data, po_name = await _read_upload(purchase_order, {".pdf"})
-    invoice_data, invoice_name = await _read_upload(supplier_invoice, {".pdf"})
+    po_data, po_name = await _read_upload(
+        purchase_order, {".pdf"}, "Asterion_Purchase_Order.pdf"
+    )
+    invoice_data, invoice_name = await _read_upload(
+        supplier_invoice, {".pdf"}, "Asterion_Supplier_Invoice.pdf"
+    )
     try:
         return await run_in_threadpool(
             analyze_po_invoice, po_data, po_name, invoice_data, invoice_name
