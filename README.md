@@ -72,14 +72,6 @@ PDF / XLSX / CSV documents
 
 The bundled fictional scenario detects missing filtration specifications, a conveyor quantity deviation, an omitted filtration package, commercial-scope differences, and PO and invoice mismatches. It explains which offer is more complete, highlights the cost tradeoff, and prepares follow-up questions for each vendor.
 
-## Verification
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-The test suite covers extraction helpers, BOQ reconciliation, Decimal arithmetic, vendor-scoped questions, evidence normalisation, PO and invoice matching, static assets, and API health.
-
 ## Responsible-use boundaries
 
 - Decision support only, not an automated procurement award.
