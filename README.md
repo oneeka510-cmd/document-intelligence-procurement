@@ -51,7 +51,7 @@ This prototype demonstrates how AI can accelerate that workflow without replacin
 | Identify missing or conflicting scope | Explicit discrepancy and omission detection |
 | Understand evaluated cost | Highlights exclusions, installation, delivery, warranty, and commercial premiums |
 | Prepare vendor follow-ups | Generates vendor-specific clarification questions |
-| Improve auditability | Preserves source filename and page or sheet evidence |
+| Improve auditability | Interactive evidence drill-down with source filenames, pages or sheets, excerpts, and comparison rationale |
 | Reduce payment-control risk | Detects PO and invoice quantity, price, and total mismatches |
 | Communicate findings quickly | Produces a professional one-page PDF report |
 
