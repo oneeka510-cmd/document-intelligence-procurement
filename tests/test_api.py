@@ -17,6 +17,7 @@ def test_frontend_and_static_assets_are_served():
     client = TestClient(app)
     page = client.get("/")
     stylesheet = client.get("/static/styles.css")
+    script = client.get("/static/app.js")
     report_preview = client.get("/static/sample-report-preview.png")
     logo = client.get("/static/project-intelligence-mark.svg")
     sample = client.get("/samples/Asterion_BOQ.xlsx")
@@ -24,11 +25,14 @@ def test_frontend_and_static_assets_are_served():
     assert page.status_code == 200
     assert "Document Intelligence" in page.text
     assert stylesheet.status_code == 200
+    assert script.status_code == 200
     assert report_preview.status_code == 200
     assert logo.status_code == 200
     assert "SAMPLE AI REPORT" in page.text
     assert "Procurement Evaluation" in page.text
     assert "github.com/oneeka510-cmd/document-intelligence-procurement" in page.text
+    assert 'id="evidence-dialog"' in page.text
+    assert "openEvidence" in script.text
     assert ">UG<" not in page.text
     assert sample.status_code == 200
 
