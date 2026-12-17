@@ -12,6 +12,19 @@ The video presents the website, runs both analysis workflows, reviews the struct
 
 [Download the MP4 directly](https://raw.githubusercontent.com/oneeka510-cmd/document-intelligence-procurement/main/Document_Intelligence_Project_Demo.mp4)
 
+## Submission package
+
+The repository contains a complete, working assignment submission.
+
+| Requirement | Evidence |
+|---|---|
+| Working application or prototype | FastAPI service with a professional browser interface and two functional workflows |
+| Application demonstration | [Watch the recorded demonstration](Document_Intelligence_Project_Demo.mp4) |
+| Source code or repository | Complete backend, frontend, workflow, report, and test source in this repository |
+| Technical architecture | [Read the technical architecture](docs/ARCHITECTURE.md) |
+| Deployment instructions | [Read the deployment guide](docs/DEPLOYMENT.md) |
+| Sample outputs | [Review the sample inputs and outputs](docs/SAMPLE_OUTPUTS.md) |
+| Supporting documentation | [Open the consolidated submission package](docs/SUBMISSION_PACKAGE.md) |
 ![One-page techno-commercial evaluation](frontend/sample-report-preview.png)
 
 ## Business value
