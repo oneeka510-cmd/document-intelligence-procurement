@@ -36,7 +36,7 @@ def test_frontend_and_static_assets_are_served():
     assert "Documents available in this prototype" in page.text
     assert "/samples/Asterion_Purchase_Order.pdf" in page.text
     assert "/samples/NovaProcess_Quotation.pdf" in page.text
-    assert page.text.count("Load fictional samples") == 3
+    assert page.text.count("Load fictional samples") == 2
     assert "querySelectorAll(\"[data-load-samples]\")" in script.text
     assert ">UG<" not in page.text
     assert sample.status_code == 200
