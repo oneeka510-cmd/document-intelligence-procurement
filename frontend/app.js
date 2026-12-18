@@ -82,10 +82,12 @@ function updateButtons() {
   document.getElementById("run-invoice").disabled = !invoiceKeys.every((key) => state.files[key]);
 }
 
-document.getElementById("load-samples").addEventListener("click", async () => {
-  const button = document.getElementById("load-samples");
-  button.disabled = true;
-  button.lastChild.textContent = " Loading samples…";
+async function loadFictionalSamples() {
+  const buttons = [...document.querySelectorAll("[data-load-samples]")];
+  buttons.forEach((button) => {
+    button.disabled = true;
+    button.querySelector("span").textContent = "Loading samples...";
+  });
   try {
     await Promise.all(Object.entries(sampleFiles).map(async ([key, filename]) => {
       const response = await fetch(`/samples/${filename}`);
@@ -97,9 +99,15 @@ document.getElementById("load-samples").addEventListener("click", async () => {
   } catch (error) {
     showToast(error.message, true);
   } finally {
-    button.disabled = false;
-    button.lastChild.textContent = " Load fictional samples";
+    buttons.forEach((button) => {
+      button.disabled = false;
+      button.querySelector("span").textContent = "Load fictional samples";
+    });
   }
+}
+
+document.querySelectorAll("[data-load-samples]").forEach((button) => {
+  button.addEventListener("click", loadFictionalSamples);
 });
 
 document.getElementById("run-project").addEventListener("click", async () => {

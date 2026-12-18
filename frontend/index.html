@@ -53,9 +53,9 @@
       <div class="section-heading">
         <div><span class="eyebrow">WORKSPACE</span><h2>Choose an analysis workflow</h2></div>
         <div class="workspace-actions">
-          <button class="sample-button" id="load-samples" type="button">
+          <button class="sample-button load-samples-button" id="load-samples" type="button" data-load-samples>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
-            Load fictional samples
+            <span>Load fictional samples</span>
           </button>
         </div>
       </div>
@@ -135,9 +135,15 @@
         </div>
         <div class="action-row">
           <p><strong>Ready when all four files are attached.</strong><br>Missing values remain missing and ambiguous findings are flagged.</p>
-          <button class="primary-button" id="run-project" type="button" disabled>
-            <span>Run project analysis</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
+          <div class="action-buttons">
+            <button class="sample-button load-samples-button" type="button" data-load-samples>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+              <span>Load fictional samples</span>
+            </button>
+            <button class="primary-button" id="run-project" type="button" disabled>
+              <span>Run project analysis</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -162,9 +168,15 @@
         </div>
         <div class="action-row">
           <p><strong>Checks vendor, reference, quantities and totals.</strong><br>All mismatches remain subject to human review.</p>
-          <button class="primary-button" id="run-invoice" type="button" disabled>
-            <span>Run invoice check</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
+          <div class="action-buttons">
+            <button class="sample-button load-samples-button" type="button" data-load-samples>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+              <span>Load fictional samples</span>
+            </button>
+            <button class="primary-button" id="run-invoice" type="button" disabled>
+              <span>Run invoice check</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
         </div>
       </section>
     </section>
